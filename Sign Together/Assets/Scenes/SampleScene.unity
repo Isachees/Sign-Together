@@ -1919,6 +1919,374 @@ MonoBehaviour:
     maxDirectionAngle: 50
     requireNearFace: 0
     maxDistanceToFace: 0.3
+  - letterName: M
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    ringCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    pinkyCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 0
+    indexToMiddleTip:
+      use: 0
+      min: 0
+      max: 0.42
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0.42
+    handDirection: 2
+    indexDirection: 0
+    maxDirectionAngle: 55
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: N
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.35
+    ringCurl:
+      use: 0
+      min: 0.6
+      max: 1
+    pinkyCurl:
+      use: 0
+      min: 0.6
+      max: 1
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 0
+    indexToMiddleTip:
+      use: 0
+      min: 0.35
+      max: 2
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0
+    handDirection: 2
+    indexDirection: 0
+    maxDirectionAngle: 55
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: O
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    middleCurl:
+      use: 0
+      min: 0.35
+      max: 1
+    ringCurl:
+      use: 0
+      min: 0.35
+      max: 1
+    pinkyCurl:
+      use: 0
+      min: 0.35
+      max: 1
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0.45
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 0
+    indexToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0
+    handDirection: 0
+    indexDirection: 1
+    maxDirectionAngle: 30
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: P
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    ringCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    pinkyCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 0
+    indexToMiddleTip:
+      use: 0
+      min: 0
+      max: 0.42
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0.42
+    handDirection: 1
+    indexDirection: 0
+    maxDirectionAngle: 50
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: R
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.32
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.32
+    ringCurl:
+      use: 0
+      min: 0.65
+      max: 1
+    pinkyCurl:
+      use: 0
+      min: 0.65
+      max: 1
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 0
+    indexToMiddleTip:
+      use: 0
+      min: 0
+      max: 0.25
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0
+    handDirection: 0
+    indexDirection: 7
+    maxDirectionAngle: 50
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: S
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.32
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.32
+    ringCurl:
+      use: 0
+      min: 0.4
+      max: 1
+    pinkyCurl:
+      use: 0
+      min: 0.4
+      max: 1
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 1.15
+    indexToMiddleTip:
+      use: 0
+      min: 0.35
+      max: 2
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0
+    handDirection: 0
+    indexDirection: 1
+    maxDirectionAngle: 45
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: T
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.32
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.32
+    ringCurl:
+      use: 0
+      min: 0.45
+      max: 1
+    pinkyCurl:
+      use: 0
+      min: 0.45
+      max: 1
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 0
+    indexToMiddleTip:
+      use: 0
+      min: 0.25
+      max: 0.85
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0
+    handDirection: 0
+    indexDirection: 7
+    maxDirectionAngle: 45
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
+  - letterName: U
+    thumbCurl:
+      use: 0
+      min: 0
+      max: 0
+    indexCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    middleCurl:
+      use: 0
+      min: 0
+      max: 0.3
+    ringCurl:
+      use: 0
+      min: 0.65
+      max: 1
+    pinkyCurl:
+      use: 0
+      min: 0.65
+      max: 1
+    thumbToIndexTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToMiddleTip:
+      use: 0
+      min: 0
+      max: 0
+    thumbToPinkyBase:
+      use: 0
+      min: 0
+      max: 1.05
+    indexToMiddleTip:
+      use: 0
+      min: 0.35
+      max: 2
+    middleToRingTip:
+      use: 0
+      min: 0
+      max: 0
+    handDirection: 0
+    indexDirection: 7
+    maxDirectionAngle: 45
+    requireNearFace: 0
+    maxDistanceToFace: 0.3
   logInterval: 0.5
   liveDetected: ...
   liveThumbCurl: 0
