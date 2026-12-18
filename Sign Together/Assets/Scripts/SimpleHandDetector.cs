@@ -37,26 +37,26 @@ public class SimpleHandDetector : MonoBehaviour
     {
         public string letterName = "A";
 
-        [Header("Curvatura (0 = recto, 1 = cerrado)")]
+        [Header("Curvature (0 = extended, 1 = closed)")]
         public RangeSetting thumbCurl;
         public RangeSetting indexCurl;
         public RangeSetting middleCurl;
         public RangeSetting ringCurl;
         public RangeSetting pinkyCurl;
 
-        [Header("Distancias (0 = tocándose, ~1+ = lejos)")]
+        [Header("Distances (0 = touching, ~1+ = far)")]
         public DistSetting thumbToIndexTip;
         public DistSetting thumbToMiddleTip;
         public DistSetting thumbToPinkyBase;
         public DistSetting indexToMiddleTip;
         public DistSetting middleToRingTip;
 
-        [Header("Orientación respecto a tu cabeza")]
+        [Header("Orientation")]
         public DirectionTarget handDirection = DirectionTarget.Any;
         public DirectionTarget indexDirection = DirectionTarget.Any;
         [Range(10f, 90f)] public float maxDirectionAngle = 50f;
 
-        [Header("Posición respecto a la cara (opcional, ej. H)")]
+        [Header("Position near face")]
         public bool requireNearFace;
         [Range(0.1f, 0.8f)] public float maxDistanceToFace = 0.30f;
     }
@@ -70,17 +70,17 @@ public class SimpleHandDetector : MonoBehaviour
         public bool IsReady => baseJoint != null && midJoint != null && tip != null;
     }
 
-    [Header("Déjalo vacío: se busca solo en este objeto")]
+    [Header("Leave untouched")]
     [SerializeField] private OVRHand targetHand;
     [SerializeField] private OVRSkeleton targetSkeleton;
 
-    [Header("Reglas de cada letra (ajústalas con sliders)")]
+    [Header("Rules for each letter")]
     [SerializeField] private List<GestureRule> gestures = CreateDefaultGestures();
 
     [Header("Console")]
     [SerializeField] private float logInterval = 0.5f;
 
-    [Header("Valores EN VIVO (solo lectura para calibrar en Play)")]
+    [Header("Only lecture numbers")]
     [SerializeField] private string liveDetected = "...";
     [SerializeField, Range(0f, 1f)] private float liveThumbCurl;
     [SerializeField, Range(0f, 1f)] private float liveIndexCurl;
@@ -111,9 +111,6 @@ public class SimpleHandDetector : MonoBehaviour
     {
         if (targetHand == null) targetHand = GetComponent<OVRHand>();
         if (targetSkeleton == null) targetSkeleton = GetComponent<OVRSkeleton>();
-
-        if (targetHand == null || targetSkeleton == null)
-            Debug.LogError("[Hand] Pon este script en '[BuildingBlock] Hand Tracking right' (o left).");
     }
 
     private void Update()
@@ -142,14 +139,12 @@ public class SimpleHandDetector : MonoBehaviour
 
     private void UpdateLiveValues()
     {
-        // Curvatura por ángulos (independiente del tamaño de la mano)
         liveThumbCurl = ComputeThumbCurl();
         liveIndexCurl = ComputeFingerCurl(_index);
         liveMiddleCurl = ComputeFingerCurl(_middle);
         liveRingCurl = ComputeFingerCurl(_ring);
         livePinkyCurl = ComputeFingerCurl(_pinky);
 
-        // Distancias normalizadas al tamaño de la palma
         float palmSize = Mathf.Max(Vector3.Distance(_wrist.position, _middle.baseJoint.position), 0.02f);
         liveThumbIndexTip = Vector3.Distance(_thumbTip.position, _index.tip.position) / palmSize;
         liveThumbMiddleTip = Vector3.Distance(_thumbTip.position, _middle.tip.position) / palmSize;
@@ -157,7 +152,6 @@ public class SimpleHandDetector : MonoBehaviour
         liveIndexMiddleTip = Vector3.Distance(_index.tip.position, _middle.tip.position) / palmSize;
         liveMiddleRingTip = Vector3.Distance(_middle.tip.position, _ring.tip.position) / palmSize;
 
-        // Orientación relativa a hacia dónde miras (solo giro horizontal Y)
         Transform cam = Camera.main != null ? Camera.main.transform : null;
         Quaternion invHeadYaw = cam != null
             ? Quaternion.Inverse(Quaternion.Euler(0f, cam.eulerAngles.y, 0f))
@@ -201,7 +195,7 @@ public class SimpleHandDetector : MonoBehaviour
             if (g.requireNearFace)
             {
                 if (liveFaceDistance > g.maxDistanceToFace) continue;
-                // Prioriza gestos anclados a la cara (como H frente a CH)
+                // Prioritizes gestures that are made closer to the camera
                 rules += 2;
                 err += liveFaceDistance / Mathf.Max(g.maxDistanceToFace, 0.05f);
             }
@@ -332,13 +326,12 @@ public class SimpleHandDetector : MonoBehaviour
             if (!_warnedMissing)
             {
                 _warnedMissing = true;
-                Debug.LogError($"[Hand] Este OVRSkeleton es de cuerpo ({skelName}, {boneCount} huesos), no de mano.");
+                Debug.LogError($"[Hand] OVRSkeleton with body ({skelName}, {boneCount} bones), no hand.");
             }
             return;
         }
 
-        // Usamos el ID numérico porque Hand_*, Body_* y XRHand_* comparten los mismos valores
-        // y bone.Id.ToString() devuelve nombres "Body_*" incluso en un esqueleto de mano.
+
         bool isXRHand = boneCount >= 26 || skelName.StartsWith("XRHand");
 
         foreach (var bone in targetSkeleton.Bones)
@@ -348,7 +341,6 @@ public class SimpleHandDetector : MonoBehaviour
 
             if (isXRHand)
             {
-                // Esqueleto OpenXR (26 huesos: 0..25)
                 switch (id)
                 {
                     case 1: _wrist = bone.Transform; break;     // XRHand_Wrist
@@ -417,7 +409,7 @@ public class SimpleHandDetector : MonoBehaviour
 
         if (_bonesReady)
         {
-            Debug.Log($"[Hand] Huesos mapeados correctamente ({skelName}, {boneCount} huesos, XRHand={isXRHand}).");
+            Debug.Log($"[Hand] Bones mapped correctly ({skelName}, {boneCount} bones, XRHand={isXRHand}).");
         }
         else if (!_warnedMissing)
         {
@@ -428,7 +420,7 @@ public class SimpleHandDetector : MonoBehaviour
                 var b = targetSkeleton.Bones[i];
                 if (b != null) sample += (int)b.Id + " ";
             }
-            Debug.LogWarning($"[Hand] Faltan huesos ({skelName}, {boneCount} huesos, XRHand={isXRHand}). Primeros IDs numéricos: {sample}");
+            Debug.LogWarning($"[Hand] Bones remaining ({skelName}, {boneCount} bones, XRHand={isXRHand}). ID: {sample}");
         }
     }
 

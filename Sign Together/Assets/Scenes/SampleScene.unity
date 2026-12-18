@@ -1546,9 +1546,9 @@ MonoBehaviour:
       use: 0
       min: 0
       max: 0
-    handDirection: 0
+    handDirection: 7
     indexDirection: 0
-    maxDirectionAngle: 50
+    maxDirectionAngle: 55
     requireNearFace: 0
     maxDistanceToFace: 0.3
   - letterName: L
