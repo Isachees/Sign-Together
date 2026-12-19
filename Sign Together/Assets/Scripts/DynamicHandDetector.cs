@@ -772,4 +772,19 @@ public class DynamicHandDetector : MonoBehaviour
             }
         };
     }
+    public bool HasRuleFor(string letter)
+    {
+        foreach (var r in rules)
+            if (r != null && string.Equals(r.letterName, letter, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    public void DebugTrigger(string letter)
+    {
+        liveDynamicLetter = letter;
+        _latchTimer = outputHoldDuration;
+        _cooldownTimer = triggerCooldown;
+        TriggerCounter++;
+    }
 }

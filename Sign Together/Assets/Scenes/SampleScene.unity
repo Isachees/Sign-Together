@@ -959,6 +959,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SignLetterDisplay
   handDetector: {fileID: 1631769265}
+  dynamicDetector: {fileID: 0}
   tmpText: {fileID: 500706812}
   legacyText3D: {fileID: 0}
   emptySymbol: ...
@@ -966,6 +967,7 @@ MonoBehaviour:
   buildWord: 0
   maxWordLength: 16
   clearWordAfterSeconds: 2.5
+  staticIgnoreAfterDynamic: 0.35
   faceCamera: 1
   positionOffset: {x: 0, y: 0, z: 0}
   followTarget: {fileID: 0}
@@ -1604,6 +1606,7 @@ GameObject:
   - component: {fileID: 1631769258}
   - component: {fileID: 1631769265}
   - component: {fileID: 1631769266}
+  - component: {fileID: 1631769267}
   m_Layer: 0
   m_Name: '[BuildingBlock] Hand Tracking right'
   m_TagString: Untagged
@@ -3211,6 +3214,22 @@ MonoBehaviour:
   liveDynamicLetter: 
   debugTargetLetter: Z
   liveDebugStatus: 
+--- !u!114 &1631769267
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1631769256}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d7b796fdc30d584db7cbc2bbda917ec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DebugKeyboardLetter
+  staticDetector: {fileID: 0}
+  dynamicDetector: {fileID: 0}
+  display: {fileID: 672772325}
+  enableInBuild: 0
 --- !u!1 &1785487390
 GameObject:
   m_ObjectHideFlags: 0

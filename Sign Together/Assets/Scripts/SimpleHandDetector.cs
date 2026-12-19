@@ -146,6 +146,12 @@ public class SimpleHandDetector : MonoBehaviour
     private bool _bonesReady;
     private bool _warnedMissing;
     private float _nextLogTime;
+    private string _debugForcedLetter = "";
+
+    public void SetDebugLetter(string letter)
+    {
+        _debugForcedLetter = letter ?? "";
+    }
 
     public string CurrentDetectedLetter => liveDetected;
 
@@ -160,6 +166,12 @@ public class SimpleHandDetector : MonoBehaviour
 
     private void Update()
     {
+        if (!string.IsNullOrEmpty(_debugForcedLetter))
+        {
+            liveDetected = _debugForcedLetter;
+            return;
+        }
+
         if (targetHand == null || targetSkeleton == null) return;
 
         if (!targetHand.IsTracked || !targetSkeleton.IsDataValid)
