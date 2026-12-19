@@ -33,30 +33,41 @@ public class SimpleHandDetector : MonoBehaviour
     }
 
     [Serializable]
+    public struct SignedSetting
+    {
+        public bool use;
+        [Range(-1f, 1.5f)] public float min;
+        [Range(-1f, 1.5f)] public float max;
+    }
+
+    [Serializable]
     public class GestureRule
     {
         public string letterName = "A";
 
-        [Header("Curvature (0 = extended, 1 = closed)")]
+        [Header("Curvatura (0 = recto, 1 = cerrado)")]
         public RangeSetting thumbCurl;
         public RangeSetting indexCurl;
         public RangeSetting middleCurl;
         public RangeSetting ringCurl;
         public RangeSetting pinkyCurl;
 
-        [Header("Distances (0 = touching, ~1+ = far)")]
+        [Header("Distancias (0 = tocándose, ~1+ = lejos)")]
         public DistSetting thumbToIndexTip;
         public DistSetting thumbToMiddleTip;
         public DistSetting thumbToPinkyBase;
         public DistSetting indexToMiddleTip;
         public DistSetting middleToRingTip;
 
-        [Header("Orientation")]
+        [Header("Cruce de dedos (positivo = paralelos/V, <=0 = cruzados)")]
+        public SignedSetting indexMiddleCross;
+
+        [Header("Orientación respecto a tu cabeza")]
         public DirectionTarget handDirection = DirectionTarget.Any;
         public DirectionTarget indexDirection = DirectionTarget.Any;
         [Range(10f, 90f)] public float maxDirectionAngle = 50f;
 
-        [Header("Position near face")]
+        [Header("Posición respecto a la cara (opcional, ej. H)")]
         public bool requireNearFace;
         [Range(0.1f, 0.8f)] public float maxDistanceToFace = 0.30f;
     }
@@ -70,17 +81,17 @@ public class SimpleHandDetector : MonoBehaviour
         public bool IsReady => baseJoint != null && midJoint != null && tip != null;
     }
 
-    [Header("Leave untouched")]
+    [Header("Déjalo vacío: se busca solo en este objeto")]
     [SerializeField] private OVRHand targetHand;
     [SerializeField] private OVRSkeleton targetSkeleton;
 
-    [Header("Rules for each letter")]
+    [Header("Reglas de cada letra (ajústalas con sliders)")]
     [SerializeField] private List<GestureRule> gestures = CreateDefaultGestures();
 
     [Header("Console")]
     [SerializeField] private float logInterval = 0.5f;
 
-    [Header("Only lecture numbers")]
+    [Header("Valores EN VIVO (solo lectura para calibrar en Play)")]
     [SerializeField] private string liveDetected = "...";
     [SerializeField, Range(0f, 1f)] private float liveThumbCurl;
     [SerializeField, Range(0f, 1f)] private float liveIndexCurl;
@@ -92,9 +103,38 @@ public class SimpleHandDetector : MonoBehaviour
     [SerializeField] private float liveThumbPinkyBase;
     [SerializeField] private float liveIndexMiddleTip;
     [SerializeField] private float liveMiddleRingTip;
+    [SerializeField] private float liveIndexMiddleCross;
     [SerializeField] private Vector3 liveHandDir;
     [SerializeField] private Vector3 liveIndexDir;
     [SerializeField] private float liveFaceDistance;
+
+    [Header("Diagnóstico (elige una letra para ver qué regla falla)")]
+    [SerializeField] private string debugTargetLetter = "R";
+    [SerializeField] private string liveDebugReason = "";
+
+    // Propiedad pública para que el texto flotante de VR lea la letra detectada
+    public string CurrentLetter => liveDetected;
+    public bool IsHandTracked => _bonesReady && targetHand != null && targetSkeleton != null && targetHand.IsTracked && targetSkeleton.IsDataValid;
+    public float LiveThumbCurl => liveThumbCurl;
+    public float LiveIndexCurl => liveIndexCurl;
+    public float LiveMiddleCurl => liveMiddleCurl;
+    public float LiveRingCurl => liveRingCurl;
+    public float LivePinkyCurl => livePinkyCurl;
+    public float LiveThumbIndexTip => liveThumbIndexTip;
+    public float LiveThumbMiddleTip => liveThumbMiddleTip;
+    public float LiveThumbPinkyBase => liveThumbPinkyBase;
+    public float LiveIndexMiddleTip => liveIndexMiddleTip;
+    public float LiveMiddleRingTip => liveMiddleRingTip;
+    public float LiveIndexMiddleCross => liveIndexMiddleCross;
+    public Vector3 LiveHandDir => liveHandDir;
+    public Vector3 LiveIndexDir => liveIndexDir;
+    public float LiveFaceDistance => liveFaceDistance;
+    public Vector3 WristWorldPos => _wrist != null ? _wrist.position : Vector3.zero;
+    public Vector3 PalmWorldPos => (_wrist != null && _middle.baseJoint != null) ? (_wrist.position + _middle.baseJoint.position) * 0.5f : Vector3.zero;
+    public Vector3 ThumbTipWorldPos => _thumbTip != null ? _thumbTip.position : Vector3.zero;
+    public Vector3 IndexTipWorldPos => _index.tip != null ? _index.tip.position : Vector3.zero;
+    public Vector3 MiddleTipWorldPos => _middle.tip != null ? _middle.tip.position : Vector3.zero;
+    public Vector3 PinkyTipWorldPos => _pinky.tip != null ? _pinky.tip.position : Vector3.zero;
 
     private Transform _wrist;
     private Transform _thumbMeta, _thumbBase, _thumbMid, _thumbTip;
@@ -107,16 +147,26 @@ public class SimpleHandDetector : MonoBehaviour
     private bool _warnedMissing;
     private float _nextLogTime;
 
+    public string CurrentDetectedLetter => liveDetected;
+
     private void Start()
     {
         if (targetHand == null) targetHand = GetComponent<OVRHand>();
         if (targetSkeleton == null) targetSkeleton = GetComponent<OVRSkeleton>();
+
+        if (targetHand == null || targetSkeleton == null)
+            Debug.LogError("[Hand] Pon este script en '[BuildingBlock] Hand Tracking right' (o left).");
     }
 
     private void Update()
     {
         if (targetHand == null || targetSkeleton == null) return;
-        if (!targetHand.IsTracked || !targetSkeleton.IsDataValid) return;
+
+        if (!targetHand.IsTracked || !targetSkeleton.IsDataValid)
+        {
+            liveDetected = "...";
+            return;
+        }
 
         if (!_bonesReady)
         {
@@ -126,6 +176,7 @@ public class SimpleHandDetector : MonoBehaviour
 
         UpdateLiveValues();
         liveDetected = EvaluateGestures();
+        UpdateDebugReason();
 
         if (Time.time >= _nextLogTime)
         {
@@ -133,18 +184,21 @@ public class SimpleHandDetector : MonoBehaviour
             Debug.Log($"[Hand] Letra: {liveDetected} | " +
                       $"Curl T:{liveThumbCurl:F2} I:{liveIndexCurl:F2} M:{liveMiddleCurl:F2} R:{liveRingCurl:F2} P:{livePinkyCurl:F2} | " +
                       $"T-I:{liveThumbIndexTip:F2} T-M:{liveThumbMiddleTip:F2} T-PB:{liveThumbPinkyBase:F2} " +
-                      $"I-M:{liveIndexMiddleTip:F2} M-R:{liveMiddleRingTip:F2} | Cara:{liveFaceDistance:F2}m");
+                      $"I-M:{liveIndexMiddleTip:F2} M-R:{liveMiddleRingTip:F2} Cross:{liveIndexMiddleCross:F2} | " +
+                      $"Cara:{liveFaceDistance:F2}m");
         }
     }
 
     private void UpdateLiveValues()
     {
+        // Curvatura por ángulos (independiente del tamaño de la mano)
         liveThumbCurl = ComputeThumbCurl();
         liveIndexCurl = ComputeFingerCurl(_index);
         liveMiddleCurl = ComputeFingerCurl(_middle);
         liveRingCurl = ComputeFingerCurl(_ring);
         livePinkyCurl = ComputeFingerCurl(_pinky);
 
+        // Distancias normalizadas al tamaño de la palma
         float palmSize = Mathf.Max(Vector3.Distance(_wrist.position, _middle.baseJoint.position), 0.02f);
         liveThumbIndexTip = Vector3.Distance(_thumbTip.position, _index.tip.position) / palmSize;
         liveThumbMiddleTip = Vector3.Distance(_thumbTip.position, _middle.tip.position) / palmSize;
@@ -152,6 +206,12 @@ public class SimpleHandDetector : MonoBehaviour
         liveIndexMiddleTip = Vector3.Distance(_index.tip.position, _middle.tip.position) / palmSize;
         liveMiddleRingTip = Vector3.Distance(_middle.tip.position, _ring.tip.position) / palmSize;
 
+        // Proyección con signo de las puntas índice-corazón sobre el eje de los nudillos
+        // Funciona igual para mano izquierda y derecha
+        Vector3 knuckleAxis = SafeDir(_index.baseJoint.position, _middle.baseJoint.position);
+        liveIndexMiddleCross = Vector3.Dot(_middle.tip.position - _index.tip.position, knuckleAxis) / palmSize;
+
+        // Orientación relativa a hacia dónde miras (solo giro horizontal Y)
         Transform cam = Camera.main != null ? Camera.main.transform : null;
         Quaternion invHeadYaw = cam != null
             ? Quaternion.Inverse(Quaternion.Euler(0f, cam.eulerAngles.y, 0f))
@@ -189,13 +249,14 @@ public class SimpleHandDetector : MonoBehaviour
             if (!CheckDist(g.indexToMiddleTip, liveIndexMiddleTip, ref rules, ref err)) continue;
             if (!CheckDist(g.middleToRingTip, liveMiddleRingTip, ref rules, ref err)) continue;
 
+            if (!CheckSigned(g.indexMiddleCross, liveIndexMiddleCross, ref rules, ref err)) continue;
+
             if (!CheckDirection(g.handDirection, g.maxDirectionAngle, liveHandDir, ref rules, ref err)) continue;
             if (!CheckDirection(g.indexDirection, g.maxDirectionAngle, liveIndexDir, ref rules, ref err)) continue;
 
             if (g.requireNearFace)
             {
                 if (liveFaceDistance > g.maxDistanceToFace) continue;
-                // Prioritizes gestures that are made closer to the camera
                 rules += 2;
                 err += liveFaceDistance / Mathf.Max(g.maxDistanceToFace, 0.05f);
             }
@@ -273,32 +334,26 @@ public class SimpleHandDetector : MonoBehaviour
         return true;
     }
 
+    private bool CheckSigned(SignedSetting s, float val, ref int ruleCount, ref float totalError)
+    {
+        if (!s.use) return true;
+        float lo = Mathf.Min(s.min, s.max);
+        float hi = Mathf.Max(s.min, s.max);
+        if (val < lo || val > hi) return false;
+
+        ruleCount++;
+        float mid = (lo + hi) * 0.5f;
+        float half = Mathf.Max((hi - lo) * 0.5f, 0.05f);
+        totalError += Mathf.Abs(val - mid) / half;
+        return true;
+    }
+
     private bool CheckDirection(DirectionTarget target, float maxAngle, Vector3 dir, ref int ruleCount, ref float totalError)
     {
         if (target == DirectionTarget.Any) return true;
         if (dir.sqrMagnitude < 0.0001f) return false;
 
-        float angle;
-        if (target == DirectionTarget.Horizontal)
-        {
-            angle = Mathf.Asin(Mathf.Clamp01(Mathf.Abs(dir.y))) * Mathf.Rad2Deg;
-        }
-        else
-        {
-            Vector3 refDir;
-            switch (target)
-            {
-                case DirectionTarget.Up: refDir = Vector3.up; break;
-                case DirectionTarget.Down: refDir = Vector3.down; break;
-                case DirectionTarget.Forward: refDir = Vector3.forward; break;
-                case DirectionTarget.Backward: refDir = Vector3.back; break;
-                case DirectionTarget.Left: refDir = Vector3.left; break;
-                case DirectionTarget.Right: refDir = Vector3.right; break;
-                default: refDir = Vector3.up; break;
-            }
-            angle = Vector3.Angle(dir, refDir);
-        }
-
+        float angle = GetDirectionAngle(target, dir);
         if (angle > maxAngle) return false;
 
         ruleCount++;
@@ -306,10 +361,114 @@ public class SimpleHandDetector : MonoBehaviour
         return true;
     }
 
+    private float GetDirectionAngle(DirectionTarget target, Vector3 dir)
+    {
+        if (target == DirectionTarget.Horizontal)
+            return Mathf.Asin(Mathf.Clamp01(Mathf.Abs(dir.y))) * Mathf.Rad2Deg;
+
+        Vector3 refDir;
+        switch (target)
+        {
+            case DirectionTarget.Up: refDir = Vector3.up; break;
+            case DirectionTarget.Down: refDir = Vector3.down; break;
+            case DirectionTarget.Forward: refDir = Vector3.forward; break;
+            case DirectionTarget.Backward: refDir = Vector3.back; break;
+            case DirectionTarget.Left: refDir = Vector3.left; break;
+            case DirectionTarget.Right: refDir = Vector3.right; break;
+            default: refDir = Vector3.up; break;
+        }
+        return Vector3.Angle(dir, refDir);
+    }
+
     private Vector3 SafeDir(Vector3 from, Vector3 to)
     {
         Vector3 d = to - from;
         return d.sqrMagnitude > 0.00001f ? d.normalized : Vector3.zero;
+    }
+
+    private void UpdateDebugReason()
+    {
+        if (string.IsNullOrWhiteSpace(debugTargetLetter))
+        {
+            liveDebugReason = "";
+            return;
+        }
+
+        string target = debugTargetLetter.Trim();
+        GestureRule g = gestures.Find(x =>
+            x != null && string.Equals(x.letterName, target, StringComparison.OrdinalIgnoreCase));
+
+        if (g == null)
+        {
+            liveDebugReason = $"No existe '{target}' en Gestures";
+            return;
+        }
+
+        List<string> fails = new List<string>();
+        CheckRangeDebug(g.thumbCurl, liveThumbCurl, "thumbCurl", fails);
+        CheckRangeDebug(g.indexCurl, liveIndexCurl, "indexCurl", fails);
+        CheckRangeDebug(g.middleCurl, liveMiddleCurl, "middleCurl", fails);
+        CheckRangeDebug(g.ringCurl, liveRingCurl, "ringCurl", fails);
+        CheckRangeDebug(g.pinkyCurl, livePinkyCurl, "pinkyCurl", fails);
+
+        CheckDistDebug(g.thumbToIndexTip, liveThumbIndexTip, "thumbToIndexTip", fails);
+        CheckDistDebug(g.thumbToMiddleTip, liveThumbMiddleTip, "thumbToMiddleTip", fails);
+        CheckDistDebug(g.thumbToPinkyBase, liveThumbPinkyBase, "thumbToPinkyBase", fails);
+        CheckDistDebug(g.indexToMiddleTip, liveIndexMiddleTip, "indexToMiddleTip", fails);
+        CheckDistDebug(g.middleToRingTip, liveMiddleRingTip, "middleToRingTip", fails);
+
+        CheckSignedDebug(g.indexMiddleCross, liveIndexMiddleCross, "indexMiddleCross", fails);
+
+        CheckDirDebug(g.handDirection, g.maxDirectionAngle, liveHandDir, "handDir", fails);
+        CheckDirDebug(g.indexDirection, g.maxDirectionAngle, liveIndexDir, "indexDir", fails);
+
+        if (g.requireNearFace && liveFaceDistance > g.maxDistanceToFace)
+            fails.Add($"cara {liveFaceDistance:F2}m > {g.maxDistanceToFace:F2}m");
+
+        liveDebugReason = fails.Count == 0
+            ? "OK (cumple todas las reglas)"
+            : string.Join(" | ", fails);
+    }
+
+    private void CheckRangeDebug(RangeSetting s, float val, string label, List<string> fails)
+    {
+        if (!s.use) return;
+        float lo = Mathf.Min(s.min, s.max);
+        float hi = Mathf.Max(s.min, s.max);
+        if (val < lo || val > hi)
+            fails.Add($"{label} {val:F2} fuera de [{lo:F2}-{hi:F2}]");
+    }
+
+    private void CheckDistDebug(DistSetting s, float val, string label, List<string> fails)
+    {
+        if (!s.use) return;
+        float lo = Mathf.Min(s.min, s.max);
+        float hi = Mathf.Max(s.min, s.max);
+        if (val < lo || val > hi)
+            fails.Add($"{label} {val:F2} fuera de [{lo:F2}-{hi:F2}]");
+    }
+
+    private void CheckSignedDebug(SignedSetting s, float val, string label, List<string> fails)
+    {
+        if (!s.use) return;
+        float lo = Mathf.Min(s.min, s.max);
+        float hi = Mathf.Max(s.min, s.max);
+        if (val < lo || val > hi)
+            fails.Add($"{label} {val:F2} fuera de [{lo:F2}-{hi:F2}]");
+    }
+
+    private void CheckDirDebug(DirectionTarget target, float maxAngle, Vector3 dir, string label, List<string> fails)
+    {
+        if (target == DirectionTarget.Any) return;
+        if (dir.sqrMagnitude < 0.0001f)
+        {
+            fails.Add($"{label} sin vector válido");
+            return;
+        }
+
+        float angle = GetDirectionAngle(target, dir);
+        if (angle > maxAngle)
+            fails.Add($"{label} {angle:F0}° > {maxAngle:F0}° ({target})");
     }
 
     private void TryCacheBones()
@@ -326,12 +485,13 @@ public class SimpleHandDetector : MonoBehaviour
             if (!_warnedMissing)
             {
                 _warnedMissing = true;
-                Debug.LogError($"[Hand] OVRSkeleton with body ({skelName}, {boneCount} bones), no hand.");
+                Debug.LogError($"[Hand] Este OVRSkeleton es de cuerpo ({skelName}, {boneCount} huesos), no de mano.");
             }
             return;
         }
 
-
+        // Usamos el ID numérico porque Hand_*, Body_* y XRHand_* comparten los mismos valores
+        // y bone.Id.ToString() devuelve nombres "Body_*" incluso en un esqueleto de mano.
         bool isXRHand = boneCount >= 26 || skelName.StartsWith("XRHand");
 
         foreach (var bone in targetSkeleton.Bones)
@@ -341,6 +501,7 @@ public class SimpleHandDetector : MonoBehaviour
 
             if (isXRHand)
             {
+                // Esqueleto OpenXR (26 huesos: 0..25)
                 switch (id)
                 {
                     case 1: _wrist = bone.Transform; break;     // XRHand_Wrist
@@ -409,7 +570,7 @@ public class SimpleHandDetector : MonoBehaviour
 
         if (_bonesReady)
         {
-            Debug.Log($"[Hand] Bones mapped correctly ({skelName}, {boneCount} bones, XRHand={isXRHand}).");
+            Debug.Log($"[Hand] Huesos mapeados correctamente ({skelName}, {boneCount} huesos, XRHand={isXRHand}).");
         }
         else if (!_warnedMissing)
         {
@@ -420,7 +581,7 @@ public class SimpleHandDetector : MonoBehaviour
                 var b = targetSkeleton.Bones[i];
                 if (b != null) sample += (int)b.Id + " ";
             }
-            Debug.LogWarning($"[Hand] Bones remaining ({skelName}, {boneCount} bones, XRHand={isXRHand}). ID: {sample}");
+            Debug.LogWarning($"[Hand] Faltan huesos ({skelName}, {boneCount} huesos, XRHand={isXRHand}). Primeros IDs numéricos: {sample}");
         }
     }
 
@@ -438,7 +599,9 @@ public class SimpleHandDetector : MonoBehaviour
                 middleCurl = Curl(0.65f, 1f),
                 ringCurl = Curl(0.65f, 1f),
                 pinkyCurl = Curl(0.65f, 1f),
-                thumbToPinkyBase = Dist(0.65f, 1.30f)
+                thumbToPinkyBase = Dist(0.65f, 1.30f),
+                handDirection = DirectionTarget.Horizontal,
+                maxDirectionAngle = 55f
             },
             new GestureRule
             {
@@ -463,17 +626,6 @@ public class SimpleHandDetector : MonoBehaviour
             },
             new GestureRule
             {
-                letterName = "CH",
-                indexCurl = Curl(0f, 0.32f),
-                middleCurl = Curl(0f, 0.32f),
-                ringCurl = Curl(0.65f, 1f),
-                pinkyCurl = Curl(0.65f, 1f),
-                thumbToPinkyBase = Dist(1.0f, 2f),
-                handDirection = DirectionTarget.Horizontal,
-                maxDirectionAngle = 55f
-            },
-            new GestureRule
-            {
                 letterName = "D",
                 indexCurl = Curl(0f, 0.30f),
                 middleCurl = Curl(0.35f, 1f),
@@ -481,7 +633,7 @@ public class SimpleHandDetector : MonoBehaviour
                 pinkyCurl = Curl(0.35f, 1f),
                 thumbToMiddleTip = Dist(0f, 0.45f),
                 indexDirection = DirectionTarget.Up,
-                maxDirectionAngle = 50f
+                maxDirectionAngle = 65f
             },
             new GestureRule
             {
@@ -497,24 +649,14 @@ public class SimpleHandDetector : MonoBehaviour
             new GestureRule
             {
                 letterName = "F",
-                middleCurl = Curl(0f, 0.35f),
-                ringCurl = Curl(0f, 0.35f),
-                pinkyCurl = Curl(0f, 0.35f),
-                thumbToIndexTip = Dist(0f, 0.42f),
-                middleToRingTip = Dist(0.32f, 2f),
-                handDirection = DirectionTarget.Up,
-                maxDirectionAngle = 55f
-            },
-            new GestureRule
-            {
-                letterName = "H",
                 indexCurl = Curl(0f, 0.35f),
-                middleCurl = Curl(0f, 0.35f),
-                ringCurl = Curl(0.65f, 1f),
-                pinkyCurl = Curl(0.65f, 1f),
-                thumbToPinkyBase = Dist(1.0f, 2f),
-                requireNearFace = true,
-                maxDistanceToFace = 0.30f
+                middleCurl = Curl(0f, 0.38f),
+                ringCurl = Curl(0.60f, 1f),
+                pinkyCurl = Curl(0.60f, 1f),
+                indexToMiddleTip = Dist(0.25f, 1.20f),
+                thumbToPinkyBase = Dist(0.55f, 1.35f),
+                indexDirection = DirectionTarget.Horizontal,
+                maxDirectionAngle = 55f
             },
             new GestureRule
             {
@@ -556,9 +698,92 @@ public class SimpleHandDetector : MonoBehaviour
                 indexCurl = Curl(0f, 0.35f),
                 middleCurl = Curl(0f, 0.35f),
                 ringCurl = Curl(0f, 0.35f),
-                pinkyCurl = Curl(0.55f, 1f),
+                pinkyCurl = Curl(0f, 0.35f),
+                indexToMiddleTip = Dist(0f, 0.42f),
+                middleToRingTip = Dist(0f, 0.42f),
                 handDirection = DirectionTarget.Down,
                 maxDirectionAngle = 55f
+            },
+            new GestureRule
+            {
+                letterName = "N",
+                indexCurl = Curl(0f, 0.35f),
+                middleCurl = Curl(0f, 0.35f),
+                ringCurl = Curl(0.60f, 1f),
+                pinkyCurl = Curl(0.60f, 1f),
+                indexToMiddleTip = Dist(0.35f, 2f),
+                handDirection = DirectionTarget.Down,
+                maxDirectionAngle = 55f
+            },
+            new GestureRule
+            {
+                letterName = "O",
+                indexCurl = Curl(0f, 0.30f),
+                middleCurl = Curl(0.35f, 1f),
+                ringCurl = Curl(0.35f, 1f),
+                pinkyCurl = Curl(0.35f, 1f),
+                thumbToMiddleTip = Dist(0f, 0.45f),
+                indexDirection = DirectionTarget.Up,
+                maxDirectionAngle = 30f
+            },
+            new GestureRule
+            {
+                letterName = "P",
+                indexCurl = Curl(0f, 0.30f),
+                middleCurl = Curl(0f, 0.30f),
+                ringCurl = Curl(0f, 0.30f),
+                pinkyCurl = Curl(0f, 0.30f),
+                indexToMiddleTip = Dist(0f, 0.42f),
+                middleToRingTip = Dist(0f, 0.42f),
+                handDirection = DirectionTarget.Up,
+                maxDirectionAngle = 50f
+            },
+            new GestureRule
+            {
+                letterName = "R",
+                indexCurl = Curl(0f, 0.28f),
+                middleCurl = Curl(0f, 0.28f),
+                ringCurl = Curl(0.65f, 1f),
+                pinkyCurl = Curl(0.65f, 1f),
+                indexToMiddleTip = Dist(0f, 0.18f),
+                handDirection = DirectionTarget.Horizontal,
+                indexDirection = DirectionTarget.Horizontal,
+                maxDirectionAngle = 28f
+            },
+            new GestureRule
+            {
+                letterName = "S",
+                indexCurl = Curl(0f, 0.32f),
+                middleCurl = Curl(0f, 0.32f),
+                ringCurl = Curl(0.40f, 1f),
+                pinkyCurl = Curl(0.40f, 1f),
+                indexToMiddleTip = Dist(0.35f, 2f),
+                thumbToPinkyBase = Dist(0f, 1.15f),
+                indexDirection = DirectionTarget.Up,
+                maxDirectionAngle = 45f
+            },
+            new GestureRule
+            {
+                letterName = "T",
+                indexCurl = Curl(0f, 0.32f),
+                middleCurl = Curl(0f, 0.32f),
+                ringCurl = Curl(0.45f, 1f),
+                pinkyCurl = Curl(0.45f, 1f),
+                indexToMiddleTip = Dist(0.25f, 0.85f),
+                indexDirection = DirectionTarget.Horizontal,
+                maxDirectionAngle = 45f
+            },
+            new GestureRule
+            {
+                letterName = "U",
+                indexCurl = Curl(0f, 0.30f),
+                middleCurl = Curl(0f, 0.30f),
+                ringCurl = Curl(0.65f, 1f),
+                pinkyCurl = Curl(0.65f, 1f),
+                indexToMiddleTip = Dist(0.35f, 2f),
+                thumbToPinkyBase = Dist(0f, 1.05f),
+                handDirection = DirectionTarget.Up,
+                maxDirectionAngle = 50f
             }
         };
     }
