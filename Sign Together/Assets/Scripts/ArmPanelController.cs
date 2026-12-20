@@ -1,6 +1,10 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 public class ArmPanelController : MonoBehaviour
 {
@@ -25,8 +29,22 @@ public class ArmPanelController : MonoBehaviour
 
     [Header("References")]
     [SerializeField] private Transform head;
+    [Tooltip("Canvas (child) that gets shown / hidden.")]
     [SerializeField] private GameObject panel;
+    [Tooltip("Optional. Only used if 'Show Debug Text' is enabled.")]
     [SerializeField] private TMP_Text vrDebugText;
+
+    [Header("Cheat Sheet Image")]
+    [Tooltip("UI Image inside the panel. If empty, the first Image found under 'Panel' is used.")]
+    [SerializeField] private Image cheatSheetImage;
+    [Tooltip("Drag here the cheat sheet picture (Texture Type must be 'Sprite (2D and UI)').")]
+    [SerializeField] private Sprite cheatSheetSprite;
+    [SerializeField] private bool preserveAspect = true;
+    [Range(0f, 1f)][SerializeField] private float imageOpacity = 1f;
+    [Tooltip("Resize the canvas so it matches the aspect ratio of the picture.")]
+    [SerializeField] private bool resizePanelToImage = true;
+    [Tooltip("Height of the panel in meters (width is calculated from the picture).")]
+    [SerializeField] private float panelHeightMeters = 0.25f;
 
     [Header("Panel Position (anatomical wrist frame, meters)")]
     [Tooltip("Negative = up the forearm toward the elbow. Positive = toward the fingers.")]
@@ -38,16 +56,29 @@ public class ArmPanelController : MonoBehaviour
     [Tooltip("Smoothing speed for follow motion. Set to 0 for instant tracking.")]
     [SerializeField] private float smoothSpeed = 18f;
 
-    [Header("Wrist Turn Detection")]
+    [Header("Wrist Turn Detection (gesture that shows the panel)")]
     [Range(10f, 120f)][SerializeField] private float showAngle = 45f;
     [Range(15f, 140f)][SerializeField] private float hideAngle = 65f;
     [Range(0f, 1f)][SerializeField] private float holdTime = 0.18f;
     [Range(0.2f, 1.5f)][SerializeField] private float maxDistance = 0.85f;
     [SerializeField] private bool hideWhenHandNotTracked = true;
 
+    [Header("Keyboard Toggle (for testing without VR)")]
+    [SerializeField] private bool allowKeyboardToggle = true;
+#if ENABLE_INPUT_SYSTEM
+    [SerializeField] private Key toggleKey = Key.Tab;
+#else
+    [SerializeField] private KeyCode toggleKey = KeyCode.Tab;
+#endif
+    [Tooltip("Distance in front of the head when opened with the keyboard.")]
+    [SerializeField] private float keyboardDistance = 0.6f;
+    [SerializeField] private float keyboardVerticalOffset = 0f;
+    [SerializeField] private float keyboardHorizontalOffset = 0f;
+
     [Header("Debug")]
     [SerializeField] private bool forceAlwaysVisible = false;
     [SerializeField] private bool debugLogs = true;
+    [SerializeField] private bool showDebugText = false;
     [SerializeField] private bool showEditorOnGui = false;
     [SerializeField] private bool drawGizmos = true;
 
@@ -67,6 +98,7 @@ public class ArmPanelController : MonoBehaviour
     private bool _isLeftHand;
     private bool _warnedInvalidSkeleton;
     private bool _snapNextFrame = true;
+    private bool _keyboardShown;
     private float _lookTimer;
 
     private void Start()
@@ -86,13 +118,18 @@ public class ArmPanelController : MonoBehaviour
             panel = null;
         }
 
+        ApplyImage();
+
         if (panel != null)
             panel.SetActive(forceAlwaysVisible);
 
         liveVisible = forceAlwaysVisible;
 
-        if (targetSkeleton == null || head == null || panel == null)
-            Debug.LogError("[ArmPanel] Assign Target Skeleton, Head (CenterEyeAnchor), and child Panel.", this);
+        if (head == null || panel == null)
+            Debug.LogError("[ArmPanel] Assign Head (CenterEyeAnchor) and child Panel.", this);
+
+        if (targetSkeleton == null)
+            Debug.LogWarning("[ArmPanel] No Target Skeleton assigned: only the keyboard toggle will work.", this);
     }
 
     private void LateUpdate()
@@ -100,7 +137,26 @@ public class ArmPanelController : MonoBehaviour
         if (head == null && Camera.main != null)
             head = Camera.main.transform;
 
-        if (head == null || panel == null || targetSkeleton == null) return;
+        if (head == null || panel == null) return;
+
+        // ---- Keyboard toggle (works without VR) ----
+        if (allowKeyboardToggle && ToggleKeyPressed())
+        {
+            _keyboardShown = !_keyboardShown;
+            _lookTimer = 0f;
+            SetVisible(_keyboardShown);
+            if (debugLogs)
+                Debug.Log($"[ArmPanel] Keyboard toggle -> {(_keyboardShown ? "ON" : "OFF")}", this);
+        }
+
+        if (_keyboardShown)
+        {
+            UpdateKeyboardPanel();
+            return;
+        }
+
+        // ---- Hand tracking (wrist turn) ----
+        if (targetSkeleton == null) return;
 
         bool tracked = IsHandTracked();
         if (!tracked)
@@ -186,6 +242,99 @@ public class ArmPanelController : MonoBehaviour
             }
         }
 
+        ApplyPose(targetPos, targetRot);
+        UpdateDebugText();
+    }
+
+    // ------------------------------------------------------------------
+    // Keyboard mode
+    // ------------------------------------------------------------------
+
+    private bool ToggleKeyPressed()
+    {
+#if ENABLE_INPUT_SYSTEM
+        return Keyboard.current != null && Keyboard.current[toggleKey].wasPressedThisFrame;
+#else
+        return Input.GetKeyDown(toggleKey);
+#endif
+    }
+
+    private void UpdateKeyboardPanel()
+    {
+        Vector3 targetPos = head.position
+                            + head.forward * keyboardDistance
+                            + head.up * keyboardVerticalOffset
+                            + head.right * keyboardHorizontalOffset;
+
+        Vector3 toPanel = targetPos - head.position;
+        Quaternion targetRot = toPanel.sqrMagnitude > 0.0001f
+            ? Quaternion.LookRotation(toPanel, Vector3.up)
+            : transform.rotation;
+
+        liveStatus = "Visible (keyboard)";
+        ApplyPose(targetPos, targetRot);
+        UpdateDebugText();
+    }
+
+    // ------------------------------------------------------------------
+    // Image
+    // ------------------------------------------------------------------
+
+    [ContextMenu("Apply Image Now")]
+    private void ApplyImage()
+    {
+        if (panel == null) return;
+
+        if (cheatSheetImage == null)
+            cheatSheetImage = panel.GetComponentInChildren<Image>(true);
+
+        if (cheatSheetImage == null)
+        {
+            Debug.LogWarning("[ArmPanel] No UI Image found under the panel. Add one or assign 'Cheat Sheet Image'.", this);
+            return;
+        }
+
+        if (cheatSheetSprite != null)
+            cheatSheetImage.sprite = cheatSheetSprite;
+
+        cheatSheetImage.type = Image.Type.Simple;
+        cheatSheetImage.preserveAspect = preserveAspect;
+        cheatSheetImage.raycastTarget = false;
+        cheatSheetImage.color = new Color(1f, 1f, 1f, imageOpacity);
+
+        // Make the image fill the whole canvas
+        RectTransform imgRt = cheatSheetImage.rectTransform;
+        imgRt.anchorMin = Vector2.zero;
+        imgRt.anchorMax = Vector2.one;
+        imgRt.offsetMin = Vector2.zero;
+        imgRt.offsetMax = Vector2.zero;
+
+        // Resize the canvas to the aspect ratio of the picture
+        Sprite s = cheatSheetImage.sprite;
+        RectTransform canvasRt = panel.transform as RectTransform;
+        if (resizePanelToImage && s != null && canvasRt != null && s.rect.height > 0f)
+        {
+            float aspect = s.rect.width / s.rect.height;
+            float scale = canvasRt.localScale.y;
+            if (scale <= 0.00001f) scale = 0.001f;
+            float heightPx = panelHeightMeters / scale;
+            canvasRt.sizeDelta = new Vector2(heightPx * aspect, heightPx);
+        }
+    }
+
+    /// <summary>Change the cheat sheet picture at runtime.</summary>
+    public void SetCheatSheet(Sprite sprite)
+    {
+        cheatSheetSprite = sprite;
+        ApplyImage();
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    private void ApplyPose(Vector3 targetPos, Quaternion targetRot)
+    {
         if (_snapNextFrame || smoothSpeed <= 0f)
         {
             transform.position = targetPos;
@@ -198,8 +347,6 @@ public class ArmPanelController : MonoBehaviour
             transform.position = Vector3.Lerp(transform.position, targetPos, t);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, t);
         }
-
-        UpdateDebugText();
     }
 
     private bool IsHandTracked()
@@ -303,7 +450,7 @@ public class ArmPanelController : MonoBehaviour
 
     private void UpdateDebugText()
     {
-        if (vrDebugText == null) return;
+        if (!showDebugText || vrDebugText == null) return;
         vrDebugText.text = $"Angle: {liveAngle:F0} deg | Dist: {liveDistance:F2}m\n{liveStatus}";
     }
 
