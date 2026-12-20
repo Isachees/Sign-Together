@@ -762,6 +762,12 @@ MonoBehaviour:
   head: {fileID: 932980301}
   panel: {fileID: 432557477}
   vrDebugText: {fileID: 578663266}
+  cheatSheetImage: {fileID: 809151590}
+  cheatSheetSprite: {fileID: 21300000, guid: 7b7260eace27f464a92aceae190fe5e9, type: 3}
+  preserveAspect: 1
+  imageOpacity: 1
+  resizePanelToImage: 1
+  panelHeightMeters: 0.25
   offsetAlongArm: 0.02
   offsetOutFromSurface: 0.08
   offsetSide: 0
@@ -771,8 +777,14 @@ MonoBehaviour:
   holdTime: 0.2
   maxDistance: 0.8
   hideWhenHandNotTracked: 1
+  allowKeyboardToggle: 1
+  toggleKey: 3
+  keyboardDistance: 0.6
+  keyboardVerticalOffset: 0
+  keyboardHorizontalOffset: 0
   forceAlwaysVisible: 0
   debugLogs: 1
+  showDebugText: 0
   showEditorOnGui: 0
   drawGizmos: 1
   liveStatus: Waiting for tracking
