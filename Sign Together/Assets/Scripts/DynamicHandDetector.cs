@@ -35,7 +35,7 @@ public class DynamicHandDetector : MonoBehaviour
         public bool useStaticLetterMatch;
         public string requiredStaticLetter = "";
 
-        [Header("...or define base pose with sliders (if unchecked above)")]
+        [Header("Define base pose with sliders")]
         public SimpleHandDetector.RangeSetting thumbCurl;
         public SimpleHandDetector.RangeSetting indexCurl;
         public SimpleHandDetector.RangeSetting middleCurl;
